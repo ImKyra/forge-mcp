@@ -42,6 +42,62 @@ def decode_and_save(b64: str, path: str) -> None:
     Path(path).write_bytes(base64.b64decode(b64))
 
 
+def image_size_from_bytes(data: bytes) -> tuple[int, int] | None:
+    """Read (width, height) from a PNG or JPEG file header. No PIL needed."""
+    # PNG: 8-byte signature, then the IHDR chunk carries width/height at offset 16.
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        w = int.from_bytes(data[16:20], "big")
+        h = int.from_bytes(data[20:24], "big")
+        return (w, h) if w and h else None
+
+    # JPEG: walk marker segments until a SOF (start of frame) is found.
+    if data[:2] == b"\xff\xd8":
+        pos, n = 2, len(data)
+        while pos + 9 <= n:
+            if data[pos] != 0xFF:
+                pos += 1
+                continue
+            marker = data[pos + 1]
+            if marker in (0x01, 0xD8) or 0xD0 <= marker <= 0xD7:
+                pos += 2  # standalone markers carry no length field
+                continue
+            seg_len = int.from_bytes(data[pos + 2 : pos + 4], "big")
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                h = int.from_bytes(data[pos + 5 : pos + 7], "big")
+                w = int.from_bytes(data[pos + 7 : pos + 9], "big")
+                if w and h:
+                    return w, h
+            pos += 2 + seg_len
+
+    return None
+
+
+def image_size(path: str) -> tuple[int, int] | None:
+    """Read (width, height) from a PNG/JPEG file. Returns None if unreadable."""
+    try:
+        return image_size_from_bytes(Path(path).read_bytes())
+    except OSError:
+        return None
+
+
+def fit_within(
+    width: int, height: int, max_pixels: float, multiple: int = 16
+) -> tuple[int, int]:
+    """
+    Scale (width, height) down so that width*height <= max_pixels.
+
+    Preserves the aspect ratio, never upscales, and floors both sides to a
+    multiple of `multiple`. Flux.2's VAE patchifies latents in 2x2 chunks on
+    top of its 8x downsample, so image dimensions must be divisible by 16.
+    Returns the original size when it already fits under the cap.
+    """
+    if max_pixels > 0 and width * height > max_pixels:
+        scale = (max_pixels / (width * height)) ** 0.5
+        width = int(width * scale) // multiple * multiple
+        height = int(height * scale) // multiple * multiple
+    return max(width, multiple), max(height, multiple)
+
+
 def format_error(response: httpx.Response) -> str:
     try:
         detail = response.json().get("detail", response.text)

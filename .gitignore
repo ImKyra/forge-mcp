@@ -10,3 +10,8 @@ outputs/
 .cursor/
 outputs/
 uv.lock
+# IDE / misc
+.idea/
+nul
+SKILL.md
+skill-update-reference-images.md

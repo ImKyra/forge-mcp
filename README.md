@@ -14,6 +14,10 @@ An MCP server for [SD WebUI Forge (Neo Branch)](https://github.com/lllyasviel/st
 | `get_loras` / `get_samplers` / `get_embeddings` / `get_upscalers` / `get_vaes` | List available assets |
 | `get_progress` / `interrupt_generation` | Monitor and control active jobs |
 
+### Reference images (ImageStitch)
+
+`txt2img` and `img2img` accept an optional `reference_images` list of file paths, plus `image_stitch_max_dim`. References are base64-encoded and passed to Forge Neo's built-in **ImageStitch Integrated** extension via the API's `alwayson_scripts`, enabling multi-reference generation with Flux Kontext / Flux.2-Klein / Qwen-Image-Edit style models (empty latent at a custom resolution) or last-frame video generation with Wan 2.2 I2V. The extension is a no-op on other models.
+
 ## Compatibility
 
 This server targets **SD WebUI Forge Neo** and is developed and tested against it. That said, Forge Neo's API is a superset of the standard AUTOMATIC1111 API, so **sd-webui-automatic1111 (legacy A1111) may work** if you point the server URL at your A1111 instance.
