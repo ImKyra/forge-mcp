@@ -14,6 +14,20 @@ An MCP server for [SD WebUI Forge (Neo Branch)](https://github.com/lllyasviel/st
 | `get_loras` / `get_samplers` / `get_embeddings` / `get_upscalers` / `get_vaes` | List available assets |
 | `get_progress` / `interrupt_generation` | Monitor and control active jobs |
 
+### High-res fix
+
+`txt2img` and `img2img` support two-pass high-res generation via the `hires_fix` flag. The image is first generated at `width × height`, then upscaled by `hires_scale` and refined in a second pass, producing a final image of `(width × hires_scale) × (height × hires_scale)`.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `hires_fix` | `false` | Enable two-pass high-res generation |
+| `hires_scale` | `1.25` | Upscale factor applied to the first pass |
+| `hires_denoise` | `0.6` | Denoising strength of the second pass — lower keeps more of the first-pass composition, higher rewrites it for detail |
+| `hires_steps` | `0` | Steps for the second pass (`0` = reuse `steps`) |
+| `hires_upscaler` | `null` | Upscaler for the second pass (e.g. `'Latent'`, `'LDSR'`, `'4x-UltraSharp'`); `null` = latent upscale |
+
+> **Tip:** for a 1536×1024 final image, use `width=768`, `height=512`, `hires_scale=2`.
+
 ### Reference images (ImageStitch)
 
 `txt2img` and `img2img` accept an optional `reference_images` list of file paths, plus `image_stitch_max_dim`. References are base64-encoded and passed to Forge Neo's built-in **ImageStitch Integrated** extension via the API's `alwayson_scripts`, enabling multi-reference generation with Flux Kontext / Flux.2-Klein / Qwen-Image-Edit style models (empty latent at a custom resolution) or last-frame video generation with Wan 2.2 I2V. The extension is a no-op on other models.
