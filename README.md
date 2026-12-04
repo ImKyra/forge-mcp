@@ -16,7 +16,7 @@ An MCP server for [SD WebUI Forge (Neo Branch)](https://github.com/lllyasviel/st
 
 ### High-res fix
 
-`txt2img` and `img2img` support two-pass high-res generation via the `hires_fix` flag. The image is first generated at `width × height`, then upscaled by `hires_scale` and refined in a second pass, producing a final image of `(width × hires_scale) × (height × hires_scale)`.
+`txt2img` supports two-pass high-res generation via the `hires_fix` flag (`img2img` does not). The image is first generated at `width × height`, then upscaled by `hires_scale` and refined in a second pass, producing a final image of `(width × hires_scale) × (height × hires_scale)`.
 
 | Parameter | Default | Description |
 |---|---|---|
