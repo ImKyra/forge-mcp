@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from config import OUTPUT_DIR, TIMEOUT_GENERATION
@@ -21,6 +22,7 @@ async def txt2img(
     width: int = 1024,
     height: int = 1024,
     sampler_name: str = "Euler a",
+    scheduler: str | None = None,
     seed: int = -1,
     batch_size: int = 1,
     hires_fix: bool = False,
@@ -48,6 +50,8 @@ async def txt2img(
         width: Image width in pixels (first-pass size when hires_fix is on).
         height: Image height in pixels (first-pass size when hires_fix is on).
         sampler_name: Sampler to use (e.g. 'Euler a', 'DPM++ 2M', 'DDIM').
+        scheduler: Noise schedule type (e.g. 'Flux2', 'Simple', 'Karras'). None =
+                   automatic selection based on the sampler.
         seed: RNG seed. Use -1 for random.
         batch_size: Number of images to generate in one request.
         hires_fix: Enable high-res fix (two-pass generation). The image is first
@@ -92,6 +96,9 @@ async def txt2img(
         "batch_size": batch_size,
     }
 
+    if scheduler:
+        payload["scheduler"] = scheduler
+
     if hires_fix:
         payload["enable_hr"] = True
         # Workarounds for Forge API quirks (the UI never hits these):
@@ -122,11 +129,7 @@ async def txt2img(
 
     data = response.json()
     images = data.get("images", [])
-    info = data.get("info", {})
-    if isinstance(info, dict):
-        seeds = info.get("all_seeds") or ([info.get("seed", seed)] * len(images))
-    else:
-        seeds = [seed]
+    seeds = _extract_seeds(data.get("info"), seed, len(images))
 
     base = _resolve_path(save_path)
     saved = []
@@ -153,6 +156,7 @@ async def img2img(
     width: int = 0,
     height: int = 0,
     sampler_name: str = "Euler a",
+    scheduler: str | None = None,
     seed: int = -1,
     save_path: str = "output_img2img.png",
     reference_images: list[str] | None = None,
@@ -183,6 +187,8 @@ async def img2img(
                aspect ratio.
         height: Output height in pixels. See `width`.
         sampler_name: Sampler to use.
+        scheduler: Noise schedule type (e.g. 'Flux2', 'Simple', 'Karras'). None =
+                   automatic selection based on the sampler.
         seed: RNG seed (-1 for random).
         save_path: Filename for the output PNG. Relative paths land in OUTPUT_DIR.
         reference_images: Optional paths to one or more additional reference images,
@@ -220,6 +226,9 @@ async def img2img(
         "resize_mode": resize_mode,
     }
 
+    if scheduler:
+        payload["scheduler"] = scheduler
+
     src_size = image_size(image_path)
     if not width and not height:
         # Auto size: closest resolution to the source under max_megapixels.
@@ -252,8 +261,7 @@ async def img2img(
 
     data = response.json()
     images = data.get("images", [])
-    info = data.get("info", {})
-    used_seed = info.get("seed", seed) if isinstance(info, dict) else seed
+    used_seed = _extract_seeds(data.get("info"), seed, 1)[0]
 
     if not images:
         return "No images returned by Forge."
@@ -273,6 +281,7 @@ async def inpaint(
     steps: int = 20,
     cfg_scale: float = 7.0,
     sampler_name: str = "Euler a",
+    scheduler: str | None = None,
     mask_blur: int = 4,
     inpainting_fill: int = 1,
     seed: int = -1,
@@ -294,6 +303,8 @@ async def inpaint(
         steps: Diffusion steps.
         cfg_scale: Prompt adherence strength.
         sampler_name: Sampler to use.
+        scheduler: Noise schedule type (e.g. 'Flux2', 'Simple', 'Karras'). None =
+                   automatic selection based on the sampler.
         mask_blur: Blur radius applied to mask edges for smoother blending.
         inpainting_fill: Fill mode for the masked area before diffusion.
                          0=fill, 1=original, 2=latent noise, 3=latent nothing.
@@ -312,6 +323,7 @@ async def inpaint(
         "steps": steps,
         "cfg_scale": cfg_scale,
         "sampler_name": sampler_name,
+        "scheduler": scheduler,
         "mask_blur": mask_blur,
         "inpainting_fill": inpainting_fill,
         "inpaint_full_res": True,
@@ -385,6 +397,36 @@ async def upscale_image(
 # ---------------------------------------------------------------------------
 
 IMAGE_STITCH_SCRIPT = "ImageStitch Integrated"
+
+
+def _extract_seeds(info, fallback_seed: int, count: int) -> list[int]:
+    """Extract the seed(s) actually used from Forge's `info` response field.
+
+    Forge Neo returns info as a JSON-encoded string (Processed.js()), not a
+    dict; parse it so random-seed runs report reproducible seeds. Falls back
+    to the requested seed when parsing fails or fields are missing.
+    """
+    if isinstance(info, str):
+        try:
+            info = json.loads(info)
+        except ValueError:
+            return [fallback_seed] * max(count, 1)
+
+    if not isinstance(info, dict):
+        return [fallback_seed] * max(count, 1)
+
+    all_seeds = info.get("all_seeds") or []
+    if all_seeds:
+        try:
+            return [int(s) for s in all_seeds]
+        except (TypeError, ValueError):
+            pass
+
+    seed_value = info.get("seed", fallback_seed)
+    try:
+        return [int(seed_value)] * max(count, 1)
+    except (TypeError, ValueError):
+        return [fallback_seed] * max(count, 1)
 
 
 def _build_image_stitch(

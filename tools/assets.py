@@ -45,6 +45,26 @@ async def get_samplers() -> str:
 
 
 @mcp.tool()
+async def get_schedulers() -> str:
+    """
+    List all noise schedule types available in Forge.
+
+    The scheduler controls how noise levels change across diffusion steps.
+    Different schedulers work better with different samplers and models.
+    Common choices: 'Flux2', 'Simple', 'Karras'.
+    """
+    async with forge_client(TIMEOUT_INFO) as client:
+        response = await client.get("/sdapi/v1/schedulers")
+
+    if response.status_code != 200:
+        return format_error(response)
+
+    schedulers = response.json()
+    names = [s["name"] for s in schedulers]
+    return "Available schedulers:\n  " + "\n  ".join(names)
+
+
+@mcp.tool()
 async def get_embeddings() -> str:
     """
     List all textual inversion embeddings (TI tokens) loaded in Forge.

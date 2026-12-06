@@ -11,7 +11,7 @@ An MCP server for [SD WebUI Forge (Neo Branch)](https://github.com/lllyasviel/st
 | `inpaint` | Inpaint a masked region of an image |
 | `upscale_image` | Upscale an image |
 | `get_models` / `set_model` / `get_current_model` / `refresh_models` | Manage checkpoints |
-| `get_loras` / `get_samplers` / `get_embeddings` / `get_upscalers` / `get_vaes` | List available assets |
+| `get_loras` / `get_samplers` / `get_schedulers` / `get_embeddings` / `get_upscalers` / `get_vaes` | List available assets |
 | `get_progress` / `interrupt_generation` | Monitor and control active jobs |
 
 ### High-res fix
@@ -27,6 +27,10 @@ An MCP server for [SD WebUI Forge (Neo Branch)](https://github.com/lllyasviel/st
 | `hires_upscaler` | `null` | Upscaler for the second pass (e.g. `'Latent'`, `'LDSR'`, `'4x-UltraSharp'`); `null` = latent upscale |
 
 > **Tip:** for a 1536×1024 final image, use `width=768`, `height=512`, `hires_scale=2`.
+
+### Scheduler
+
+The generation tools (`txt2img`, `img2img`, `inpaint`) accept an optional `scheduler` parameter to control the noise schedule type (e.g. `'Flux2'`, `'Simple'`, `'Karras'`). When omitted, Forge automatically selects a scheduler based on the sampler. Use `get_schedulers` to list available schedulers.
 
 ### Reference images (ImageStitch)
 
