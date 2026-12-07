@@ -86,15 +86,25 @@ def fit_within(
     """
     Scale (width, height) down so that width*height <= max_pixels.
 
-    Preserves the aspect ratio, never upscales, and floors both sides to a
-    multiple of `multiple`. Flux.2's VAE patchifies latents in 2x2 chunks on
-    top of its 8x downsample, so image dimensions must be divisible by 16.
-    Returns the original size when it already fits under the cap.
+    Preserves the aspect ratio and never upscales. Both sides are always
+    snapped to a multiple of `multiple`: Flux.2's VAE patchifies latents in
+    2x2 chunks on top of its 8x downsample, so image dimensions must be
+    divisible by 16 (e.g. an odd height like 821 crashes the encode).
+
+    When scaling down under a cap, sides are floored to the multiple so the
+    result stays within `max_pixels`; otherwise each side is rounded to the
+    nearest multiple. Returns at least one `multiple` on each side.
     """
     if max_pixels > 0 and width * height > max_pixels:
         scale = (max_pixels / (width * height)) ** 0.5
+        # Floor when scaling down so we never exceed the cap again.
         width = int(width * scale) // multiple * multiple
         height = int(height * scale) // multiple * multiple
+    else:
+        # No downscaling needed: snap to the nearest multiple anyway, since
+        # Flux.2 requires dimensions divisible by 16 even at native size.
+        width = round(width / multiple) * multiple
+        height = round(height / multiple) * multiple
     return max(width, multiple), max(height, multiple)
 
 
